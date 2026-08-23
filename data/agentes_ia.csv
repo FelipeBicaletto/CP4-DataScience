@@ -1,0 +1,11 @@
+agente,status,categoria,modo_operacao,interacoes,usuarios_unicos,intensidade,tarefas,taxa_resposta,respostas,execucoes,tokens,custo_estimado,custo_real,cache_lido,tokens_por_execucao,aprovacao_ponderada,aprovacao_bruta,votos,resolveu,nao_resolveu,crashes
+n3-ai,Active,ATENDIMENTO,Conversacional,179,3,59.7,2367,89.0,159.0,4965,37600000,3400,246,2900000000,7600,85,75.0,8,6,2,0
+Tinexa,Active,ATENDIMENTO,Conversacional,366,29,12.6,1281,91.0,334.0,4380,11700000,1800,129,1700000000,2700,94,93.0,45,42,3,1
+auditor,Active,GERAL,Conversacional,396,10,39.6,947,98.0,388.0,4581,15900000,3900,283,2000000000,3500,92,91.0,34,31,3,0
+Iani,Active,ATENDIMENTO,Conversacional,353,32,11.0,217,93.0,328.0,1291,2800000,419,30,370200000,2200,98,98.0,57,56,1,2
+Business Analyst,Active,PRODUTO,Conversacional,365,47,7.8,97,90.0,327.0,1346,8000000,1000,75,862300000,5900,94,94.0,34,32,2,0
+João Latência,Active,SRE / INFRA,Autônomo,38,8,4.8,377,105.0,40.0,2082,4900000,998,72,505600000,2300,93,91.0,11,10,1,0
+AI Score,Active,QUALIDADE,Autônomo,8,2,4.0,377,88.0,7.0,1341,4800000,633,46,443800000,3600,97,100.0,2,2,0,0
+Dra. Claw,Active,SRE / INFRA,Conversacional,245,28,8.8,96,96.0,234.0,2096,7000000,1100,83,752900000,3400,92,91.0,57,52,5,0
+card-router,Active,PRODUTO,Autônomo,0,0,,329,,,840,1900000,226,16,152900000,2200,97,100.0,2,2,0,0
+QA Gates,Active,QUALIDADE,Autônomo,4,1,4.0,317,100.0,4.0,816,2300000,556,40,379100000,2800,96,,0,0,0,0
