@@ -1,0 +1,326 @@
+"""
+Aba "Análise de Dados" — parte principal do trabalho.
+
+Análise das métricas operacionais dos 10 agentes de IA. A base é tratada como
+um conjunto único: os agrupamentos (categoria, modo de operação) existem como
+filtros e como cor, para que o próprio usuário chegue às suas conclusões, e não
+como comparação imposta pelo autor.
+
+Conceitos aplicados, por aula:
+  * Aula 01 — tipos de variável, média, mediana, moda
+  * Aula 03 — boxplot e outliers pela regra do DIQ
+  * Aula 04 — amplitude, desvio médio, variância, desvio padrão, CV%, histograma
+  * Aula 05 — medidas de associação e data storytelling
+  * Aula 07 — estimação pontual e intervalar (intervalos de confiança)
+"""
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+from utils import charts
+from utils.config import DATASET, DIMENSOES, METRICAS, PERGUNTAS_ANALISE
+from utils.data import (
+    NOTAS_QUALIDADE,
+    carregar_dados,
+    classificar_variaveis,
+    formatar,
+    metricas_numericas,
+    numero,
+    percentual,
+    resumo_qualidade,
+    rotulo,
+    unidade,
+)
+from utils.stats import (
+    detectar_outliers,
+    forca_correlacao,
+    ic_correlacao,
+    ic_media,
+    ic_proporcao,
+    limites_outliers,
+    medidas_centrais,
+    medidas_dispersao,
+    tabela_resumo,
+)
+from utils.style import cabecalho, interpretacao
+
+cabecalho("Análise de Dados", DATASET["nome"])
+
+df_completo = carregar_dados()
+
+if df_completo.empty:
+    st.warning(
+        f"Base de dados não encontrada em `{DATASET['caminho']}`. "
+        "Adicione o arquivo para habilitar a análise."
+    )
+    st.stop()
+
+
+# ---------------------------------------------------------------------------
+# Filtros — a mesma seleção vale para todas as sub-abas
+# ---------------------------------------------------------------------------
+def aplicar_filtros(df: pd.DataFrame) -> pd.DataFrame:
+    """Filtros na barra lateral. Nenhum filtro pré-selecionado exclui agentes:
+    a visão inicial é sempre a base completa."""
+    with st.sidebar:
+        st.subheader("Filtros da análise")
+
+        selecionados = {}
+        for coluna, nome in DIMENSOES.items():
+            if coluna not in df or df[coluna].nunique() < 2:
+                continue
+            opcoes = sorted(df[coluna].dropna().unique())
+            selecionados[coluna] = st.multiselect(nome, opcoes, default=opcoes)
+
+        filtrado = df.copy()
+        for coluna, escolhidos in selecionados.items():
+            filtrado = filtrado[filtrado[coluna].isin(escolhidos)]
+
+        # Recorte por confiabilidade do feedback: quantos votos o agente tem.
+        max_votos = int(df["votos"].max())
+        minimo = st.slider(
+            "Mínimo de votos",
+            0, max_votos, 0,
+            help="Filtra agentes com pouca evidência de feedback. Útil para "
+                 "checar se as conclusões sobrevivem sem as notas frágeis.",
+        )
+        filtrado = filtrado[filtrado["votos"] >= minimo]
+
+        st.caption(f"**{len(filtrado)} de {len(df)}** agentes selecionados")
+
+        if st.button("Limpar filtros", width="stretch"):
+            st.rerun()
+
+    return filtrado
+
+
+df = aplicar_filtros(df_completo)
+
+if df.empty:
+    st.warning("Nenhum agente atende aos filtros selecionados. Ajuste os filtros na barra lateral.")
+    st.stop()
+
+NUMERICAS = metricas_numericas(df)
+
+
+# ---------------------------------------------------------------------------
+aba_visao, aba_desc, aba_dist, aba_rel, aba_ic, aba_conc = st.tabs(
+    [
+        "Visão geral",
+        "Descritiva",
+        "Distribuições",
+        "Relações",
+        "Intervalos de confiança",
+        "Conclusões",
+    ]
+)
+
+
+# ===========================================================================
+# 1. VISÃO GERAL
+# ===========================================================================
+with aba_visao:
+    st.subheader("Sobre a base")
+    st.write(DATASET["descricao"])
+    st.caption(f"Fonte: {DATASET['fonte']}")
+
+    # Empilhado, não em colunas: os dois blocos têm alturas muito diferentes e
+    # lado a lado deixariam um vazio grande sob o texto mais curto.
+    st.markdown("**Por que essa base**")
+    st.write(DATASET["contexto_profissional"])
+
+    st.markdown("**Perguntas que a análise responde**")
+    for pergunta in PERGUNTAS_ANALISE:
+        st.markdown(f"- {pergunta}")
+
+    st.divider()
+
+    # KPIs no topo: o que o leitor precisa saber em 5 segundos.
+    st.subheader("Visão geral do conjunto")
+    k1, k2, k3, k4, k5 = st.columns(5, gap="small")
+    k1.metric("Agentes", len(df))
+    k2.metric("Tarefas entregues", formatar(df["tarefas"].sum(), "tarefas"))
+    k3.metric("Custo real total", formatar(df["custo_real"].sum(), "custo_real"))
+    k4.metric("Economia de cache", formatar(
+        (1 - df["custo_real"].sum() / df["custo_estimado"].sum()) * 100, "economia_cache"))
+    k5.metric("Aprovação média", formatar(df["aprovacao_ponderada"].mean(), "aprovacao_ponderada"))
+
+    interpretacao(
+        f"Os {len(df)} agentes entregaram **{formatar(df['tarefas'].sum(), 'tarefas')} tarefas** "
+        f"por **{formatar(df['custo_real'].sum(), 'custo_real')}**, o que dá "
+        f"**{formatar(df['tarefas'].sum() / df['custo_real'].sum(), 'tarefas_por_dolar')} tarefas por dólar** "
+        f"no agregado. O reaproveitamento de cache respondeu por "
+        f"{formatar((1 - df['custo_real'].sum() / df['custo_estimado'].sum()) * 100, 'economia_cache')} "
+        "de economia sobre o preço de tabela — sem ele, a operação custaria "
+        f"{formatar(df['custo_estimado'].sum(), 'custo_estimado')}."
+    )
+
+    st.divider()
+
+    st.subheader("Tipos de variável")
+    st.caption(
+        "Cada tipo de dado exige tratamento e gráfico diferentes — esta tabela "
+        "justifica as escolhas feitas nas abas seguintes."
+    )
+    st.dataframe(classificar_variaveis(df), hide_index=True, width="stretch")
+
+    st.divider()
+
+    st.subheader("Qualidade dos dados")
+    col_q1, col_q2 = st.columns([1.2, 1])
+    with col_q1:
+        st.dataframe(resumo_qualidade(df), width="stretch")
+    with col_q2:
+        st.markdown("**Ressalvas da coleta**")
+        for nota in NOTAS_QUALIDADE:
+            st.markdown(f"- {nota}")
+
+    with st.expander("Ver base completa"):
+        st.dataframe(df, hide_index=True, width="stretch")
+
+
+# ===========================================================================
+# 2. ESTATÍSTICA DESCRITIVA
+# ===========================================================================
+with aba_desc:
+    st.subheader("Medidas de posição central e dispersão")
+
+    metrica = st.selectbox(
+        "Métrica em análise",
+        NUMERICAS,
+        format_func=rotulo,
+        index=NUMERICAS.index("tarefas") if "tarefas" in NUMERICAS else 0,
+        help="Todas as medidas abaixo se referem à métrica escolhida.",
+    )
+    st.caption(METRICAS.get(metrica, {}).get("ajuda", ""))
+
+    centrais = medidas_centrais(df[metrica])
+    dispersao_ = medidas_dispersao(df[metrica])
+
+    if not centrais:
+        st.info("Sem dados suficientes para esta métrica com os filtros atuais.")
+    else:
+        c1, c2, c3 = st.columns(3, gap="small")
+        c1.metric("Média", formatar(centrais["Média"], metrica))
+        c2.metric("Mediana", formatar(centrais["Mediana"], metrica))
+        c3.metric("Moda", formatar(centrais["Moda"], metrica))
+
+        d1, d2, d3, d4 = st.columns(4, gap="small")
+        d1.metric("Desvio padrão", formatar(dispersao_["Desvio padrão"], metrica))
+        d2.metric("CV (%)", percentual(dispersao_["CV (%)"]),
+                  help="Desvio padrão como % da média — permite comparar dispersão entre métricas de escalas diferentes")
+        d3.metric("Amplitude", formatar(dispersao_["Amplitude"], metrica))
+        d4.metric("DIQ", formatar(dispersao_["DIQ"], metrica),
+                  help="Distância entre Q1 e Q3 — o tamanho da caixa do boxplot")
+
+        # Leitura automática de assimetria a partir de média vs. mediana.
+        media, mediana = centrais["Média"], centrais["Mediana"]
+        cv = dispersao_["CV (%)"]
+        if mediana and abs(media - mediana) / max(abs(mediana), 1e-9) > 0.15:
+            direcao = "acima" if media > mediana else "abaixo"
+            assimetria = (
+                f"A média está bem **{direcao}** da mediana "
+                f"({formatar(media, metrica)} contra {formatar(mediana, metrica)}), "
+                f"sinal de distribuição assimétrica: poucos agentes com valores "
+                f"{'muito altos' if media > mediana else 'muito baixos'} puxam a média. "
+                "Nesse caso a **mediana representa melhor** o agente típico."
+            )
+        else:
+            assimetria = (
+                f"Média ({formatar(media, metrica)}) e mediana "
+                f"({formatar(mediana, metrica)}) estão próximas — distribuição "
+                "razoavelmente simétrica, e a média é uma boa representante do conjunto."
+            )
+
+        leitura_cv = (
+            "dispersão altíssima: os agentes são muito heterogêneos nesta métrica"
+            if cv > 100 else
+            "dispersão alta: há diferenças relevantes entre os agentes"
+            if cv > 50 else
+            "dispersão moderada"
+            if cv > 20 else
+            "dispersão baixa: os agentes se comportam de forma parecida"
+        )
+        interpretacao(f"{assimetria} O CV de **{percentual(cv)}** indica {leitura_cv}.")
+
+        st.markdown("**Todas as medidas**")
+        tabela = pd.DataFrame(
+            {"Valor": {**centrais, **dispersao_}}
+        ).drop(index=["n"], errors="ignore")
+        tabela["Valor"] = [
+            formatar(v, metrica) if k not in ("CV (%)",) else percentual(v)
+            for k, v in zip(tabela.index, tabela["Valor"])
+        ]
+        st.dataframe(tabela, width="stretch")
+
+    st.divider()
+
+    # Ranking por CV%: qual agente é mais previsível não se responde com média.
+    st.subheader("Consistência entre métricas (CV%)")
+    st.caption(
+        "O coeficiente de variação é adimensional, então permite comparar a "
+        "dispersão de métricas com escalas completamente diferentes."
+    )
+
+    cvs = []
+    for coluna in NUMERICAS:
+        medidas = medidas_dispersao(df[coluna])
+        centro = medidas_centrais(df[coluna])
+        if medidas and not pd.isna(medidas.get("CV (%)")):
+            cvs.append({
+                "Métrica": rotulo(coluna),
+                "Média": formatar(centro["Média"], coluna),
+                "Desvio padrão": formatar(medidas["Desvio padrão"], coluna),
+                "CV (%)": round(medidas["CV (%)"], 1),
+            })
+
+    cv_df = pd.DataFrame(cvs).sort_values("CV (%)", ascending=False)
+    col_cv1, col_cv2 = st.columns([1, 1])
+    with col_cv1:
+        st.dataframe(cv_df, hide_index=True, width="stretch", height=420)
+    with col_cv2:
+        if not cv_df.empty:
+            fig = go.Figure(
+                go.Bar(
+                    x=cv_df["CV (%)"],
+                    y=cv_df["Métrica"],
+                    orientation="h",
+                    marker=dict(color=charts.AZUL, cornerradius=4),
+                    text=[percentual(v, 0) for v in cv_df["CV (%)"]],
+                    textposition="outside",
+                    textfont=dict(color=charts.TEXTO_SECUNDARIO, size=11),
+                    hovertemplate="<b>%{y}</b><br>CV: %{x:.1f}%<extra></extra>",
+                )
+            )
+            fig.update_layout(title="Variabilidade por métrica", xaxis_title="CV (%)", bargap=0.3)
+            fig.update_xaxes(range=[0, cv_df["CV (%)"].max() * 1.2])
+            fig.update_yaxes(autorange="reversed")
+            st.plotly_chart(charts.aplicar_tema(fig, altura=420, legenda=False), width="stretch")
+
+    if not cv_df.empty:
+        mais, menos = cv_df.iloc[0], cv_df.iloc[-1]
+        interpretacao(
+            f"**{mais['Métrica']}** é a métrica mais desigual do conjunto "
+            f"(CV {percentual(mais['CV (%)'], 0)}) e **{menos['Métrica']}** a mais homogênea "
+            f"(CV {percentual(menos['CV (%)'], 0)}). Métricas com CV muito alto não devem ser "
+            "resumidas por uma média — ela esconde justamente a diferença que importa."
+        )
+
+    st.divider()
+
+    st.subheader("Variáveis qualitativas")
+    st.caption("Frequência e proporção das categorias — Aula 01.")
+    cols = st.columns(len([c for c in DIMENSOES if c in df]))
+    for col, (coluna, nome) in zip(cols, [(c, n) for c, n in DIMENSOES.items() if c in df]):
+        with col:
+            freq = df[coluna].value_counts()
+            tabela_freq = pd.DataFrame({
+                nome: freq.index,
+                "Freq.": freq.values,
+                "%": (freq.values / len(df) * 100).round(1),
+            })
+            st.dataframe(tabela_freq, hide_index=True, width="stretch")
+
+

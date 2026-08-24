@@ -14,7 +14,6 @@ Conceitos aplicados, por aula:
   * Aula 07 — estimação pontual e intervalar (intervalos de confiança)
 """
 
-import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -39,10 +38,8 @@ from utils.stats import (
     ic_correlacao,
     ic_media,
     ic_proporcao,
-    limites_outliers,
     medidas_centrais,
     medidas_dispersao,
-    tabela_resumo,
 )
 from utils.style import cabecalho, interpretacao
 
@@ -106,14 +103,14 @@ NUMERICAS = metricas_numericas(df)
 
 
 # ---------------------------------------------------------------------------
-aba_visao, aba_desc, aba_dist, aba_rel, aba_ic, aba_conc = st.tabs(
+# Quatro abas: as duas primeiras descrevem a base, as duas últimas respondem
+# às perguntas da análise. Cada gráfico existe para responder uma pergunta.
+aba_visao, aba_desc, aba_ajuda, aba_confianca = st.tabs(
     [
         "Visão geral",
         "Descritiva",
-        "Distribuições",
-        "Relações",
-        "Intervalos de confiança",
-        "Conclusões",
+        "Quem mais ajuda",
+        "O quanto confiar",
     ]
 )
 
@@ -324,199 +321,189 @@ with aba_desc:
             st.dataframe(tabela_freq, hide_index=True, width="stretch")
 
 
-# ===========================================================================
-# 3. DISTRIBUIÇÕES
-# ===========================================================================
-with aba_dist:
-    st.subheader("Como os valores se distribuem")
 
-    metrica_d = st.selectbox(
-        "Métrica",
-        NUMERICAS,
-        format_func=rotulo,
-        index=NUMERICAS.index("custo_real") if "custo_real" in NUMERICAS else 0,
-        key="metrica_dist",
+
+# ===========================================================================
+# 3. QUEM MAIS AJUDA
+# Responde as perguntas 1, 2 e 3 da aba "Visão geral".
+# ===========================================================================
+with aba_ajuda:
+    st.subheader("Quais agentes mais ajudam os desenvolvedores?")
+    st.write(
+        'Não existe uma resposta única: **"ajudar mais" pode ser volume '
+        "entregue, custo-benefício ou aprovação de quem usou** — e cada "
+        "critério aponta para agentes diferentes. Os três rankings abaixo "
+        "respondem a mesma pergunta pelos três critérios."
     )
-    st.caption(METRICAS.get(metrica_d, {}).get("ajuda", ""))
 
-    serie = df[metrica_d].dropna()
+    col1, col2, col3 = st.columns(3, gap="medium")
 
-    if len(serie) < 3:
-        st.info("Poucos dados para analisar a distribuição com os filtros atuais.")
-    else:
-        col_h, col_b = st.columns(2)
-
-        # Histograma: formato da distribuição (Aula 04).
-        with col_h:
-            fig_h = go.Figure(
-                go.Histogram(
-                    x=serie,
-                    nbinsx=min(8, max(4, len(serie) // 2)),
-                    marker=dict(color=charts.AZUL, line=dict(width=2, color=charts.SUPERFICIE)),
-                    hovertemplate="faixa: %{x}<br>agentes: %{y}<extra></extra>",
-                )
-            )
-            fig_h.add_vline(x=serie.mean(), line=dict(color=charts.LARANJA, width=2),
-                            annotation_text="média", annotation_position="top right",
-                            annotation_font=dict(color=charts.LARANJA, size=11))
-            fig_h.add_vline(x=serie.median(), line=dict(color=charts.CINZA, width=2, dash="dot"),
-                            annotation_text="mediana", annotation_position="top left",
-                            annotation_font=dict(color=charts.TEXTO_SECUNDARIO, size=11))
-            fig_h.update_layout(title=f"Histograma — {rotulo(metrica_d)}",
-                                xaxis_title=f"{rotulo(metrica_d)} ({unidade(metrica_d)})",
-                                yaxis_title="agentes")
-            st.plotly_chart(charts.aplicar_tema(fig_h, legenda=False), width="stretch")
-
-        # Boxplot: cinco números e outliers pela regra do DIQ (Aula 03).
-        with col_b:
-            fig_b = go.Figure(
-                go.Box(
-                    x=serie,
-                    name="",
-                    boxpoints="all",
-                    jitter=0.4,
-                    pointpos=-1.6,
-                    marker=dict(color=charts.AZUL, size=8,
-                                line=dict(width=2, color=charts.SUPERFICIE)),
-                    line=dict(color=charts.AZUL, width=2),
-                    fillcolor="rgba(42,120,214,0.12)",
-                    customdata=df.dropna(subset=[metrica_d])["agente"],
-                    hovertemplate="<b>%{customdata}</b><br>%{x}<extra></extra>",
-                )
-            )
-            fig_b.update_layout(title=f"Boxplot — {rotulo(metrica_d)}",
-                                xaxis_title=f"{rotulo(metrica_d)} ({unidade(metrica_d)})")
-            fig_b.update_yaxes(showticklabels=False, showgrid=False)
-            st.plotly_chart(charts.aplicar_tema(fig_b, legenda=False), width="stretch")
-
-        # Leitura do formato a partir do posicionamento dos quartis.
-        medidas_d = medidas_dispersao(df[metrica_d])
-        q1, q3, mediana_d = medidas_d["Q1"], medidas_d["Q3"], serie.median()
-        cauda_esq, cauda_dir = mediana_d - q1, q3 - mediana_d
-        if cauda_dir > cauda_esq * 1.5:
-            formato = "**assimétrica à direita**: a metade superior dos agentes está muito mais espalhada que a inferior"
-        elif cauda_esq > cauda_dir * 1.5:
-            formato = "**assimétrica à esquerda**: a metade inferior é a mais dispersa"
-        else:
-            formato = "**aproximadamente simétrica** em torno da mediana"
-
-        inf, sup = limites_outliers(df[metrica_d])
-        interpretacao(
-            f"A distribuição é {formato}. A caixa (DIQ = "
-            f"{formatar(medidas_d['DIQ'], metrica_d)}) concentra os 50% centrais, "
-            f"entre {formatar(q1, metrica_d)} e {formatar(q3, metrica_d)}. "
-            f"Pela regra de 1,5×DIQ, valores fora do intervalo "
-            f"[{formatar(inf, metrica_d)} — {formatar(sup, metrica_d)}] são outliers."
-        )
-
-        st.divider()
-
-        # Outliers com hipótese de causa, não apenas apontados.
-        st.subheader("Outliers")
-        outliers = detectar_outliers(df, metrica_d)
-
-        if outliers.empty:
-            st.success(
-                f"Nenhum outlier em **{rotulo(metrica_d)}** pela regra do DIQ — "
-                "todos os agentes estão dentro dos limites do boxplot."
-            )
-        else:
-            st.dataframe(
-                outliers.rename(columns={metrica_d: rotulo(metrica_d)}),
-                hide_index=True, width="stretch",
-            )
-            st.warning(
-                "**Outlier não é erro a descartar.** Cada ponto fora da caixa "
-                "precisa de uma hipótese de causa antes de qualquer decisão — "
-                "remover um agente da análise só porque ele se destaca é "
-                "justamente o erro que apaga o achado mais interessante.",
-                icon="⚠️",
-            )
-            for _, linha in outliers.iterrows():
-                agente = linha["agente"]
-                dados_agente = df[df["agente"] == agente].iloc[0]
-                st.markdown(
-                    f"- **{agente}** ({dados_agente['categoria']} · "
-                    f"{dados_agente['modo_operacao']}): "
-                    f"{formatar(linha[metrica_d], metrica_d)}, "
-                    f"{linha['x mediana']}× a mediana do conjunto."
-                )
-
-        st.divider()
-
-        # Distribuição por grupo: disponível, não imposta.
-        st.subheader("Distribuição por grupo")
-        st.caption(
-            "Os grupos aparecem como recorte opcional. Compare-os para verificar "
-            "se o padrão do conjunto se mantém dentro de cada grupo."
-        )
-        dimensao = st.radio(
-            "Agrupar por", [c for c in DIMENSOES if c in df],
-            format_func=lambda c: DIMENSOES[c], horizontal=True, key="dim_dist",
-        )
-
-        fig_g = go.Figure()
-        grupos = df.dropna(subset=[metrica_d]).groupby(dimensao, observed=True)
-        for i, (grupo, dados) in enumerate(grupos):
-            cor = charts.CORES_MODO.get(
-                str(grupo), charts.CATEGORICA[i % len(charts.CATEGORICA)]
-            )
-            fig_g.add_trace(
-                go.Box(
-                    x=dados[metrica_d],
-                    name=str(grupo),
-                    boxpoints="all",
-                    jitter=0.4,
-                    marker=dict(color=cor, size=8, line=dict(width=2, color=charts.SUPERFICIE)),
-                    line=dict(color=cor, width=2),
-                    fillcolor="rgba(0,0,0,0)",
-                    customdata=dados["agente"],
-                    hovertemplate="<b>%{customdata}</b><br>%{x}<extra></extra>",
-                )
-            )
-        fig_g.update_layout(
-            title=f"{rotulo(metrica_d)} por {DIMENSOES[dimensao].lower()}",
-            xaxis_title=f"{rotulo(metrica_d)} ({unidade(metrica_d)})",
-        )
+    with col1:
+        st.markdown("**Volume entregue**")
         st.plotly_chart(
-            charts.aplicar_tema(fig_g, altura=max(300, 70 * df[dimensao].nunique() + 120)),
+            charts.barras_ranking(df, "tarefas", "Tarefas entregues", "tarefas"),
+            width="stretch",
+        )
+    with col2:
+        st.markdown("**Custo-benefício**")
+        st.plotly_chart(
+            charts.barras_ranking(
+                df, "tarefas_por_dolar", "Tarefas por dólar", "tarefas/US$",
+                formatador=lambda v: numero(v, 0),
+            ),
+            width="stretch",
+        )
+    with col3:
+        st.markdown("**Aprovação de quem usou**")
+        st.caption("Somente agentes com 10+ votos — ver a aba seguinte.")
+        confiaveis = df[df["votos"] >= 10]
+        if confiaveis.empty:
+            st.info("Nenhum agente com 10+ votos nos filtros atuais.")
+        else:
+            st.plotly_chart(
+                charts.barras_ranking(
+                    confiaveis, "aprovacao_bruta", "Aprovação", "%",
+                    formatador=lambda v: percentual(v, 0),
+                ),
+                width="stretch",
+            )
+
+    # Leitura automática: quem lidera cada critério e se é o mesmo agente.
+    lider_volume = df.loc[df["tarefas"].idxmax()]
+    lider_custo = (
+        df.loc[df["tarefas_por_dolar"].idxmax()]
+        if df["tarefas_por_dolar"].notna().any() else None
+    )
+    confiaveis = df[df["votos"] >= 10]
+    lider_aprov = (
+        confiaveis.loc[confiaveis["aprovacao_bruta"].idxmax()]
+        if not confiaveis.empty and confiaveis["aprovacao_bruta"].notna().any() else None
+    )
+
+    partes = [
+        f"Em volume, **{lider_volume['agente']}** lidera com "
+        f"{formatar(lider_volume['tarefas'], 'tarefas')} tarefas."
+    ]
+    if lider_custo is not None:
+        partes.append(
+            f"Em custo-benefício, **{lider_custo['agente']}** entrega "
+            f"{formatar(lider_custo['tarefas_por_dolar'], 'tarefas_por_dolar')} "
+            "tarefas por dólar."
+        )
+    if lider_aprov is not None:
+        partes.append(
+            f"Em aprovação, **{lider_aprov['agente']}** tem "
+            f"{formatar(lider_aprov['aprovacao_bruta'], 'aprovacao_bruta')} "
+            f"com {int(lider_aprov['votos'])} votos."
+        )
+
+    mesmo_lider = (
+        lider_custo is not None and lider_aprov is not None
+        and lider_volume["agente"] == lider_custo["agente"] == lider_aprov["agente"]
+    )
+    partes.append(
+        "O mesmo agente lidera os três critérios — caso raro, e o melhor "
+        "candidato a referência."
+        if mesmo_lider else
+        "**Nenhum agente lidera os três critérios ao mesmo tempo**: a escolha "
+        "depende do que o time precisa — escala, economia ou confiança."
+    )
+    interpretacao(" ".join(partes))
+
+    st.divider()
+
+    # ---- Pergunta 2: adoção alta anda junto com aprovação alta? -----------
+    st.subheader("Os agentes mais usados são os mais bem avaliados?")
+
+    st.plotly_chart(
+        charts.dispersao(
+            df.dropna(subset=["interacoes", "aprovacao_ponderada"]),
+            "interacoes", "aprovacao_ponderada",
+            "Interações", "Aprovação ponderada (%)",
+            "Aprovação × adoção",
+        ),
+        width="stretch",
+    )
+
+    ic_adocao = ic_correlacao(df["interacoes"], df["aprovacao_ponderada"])
+    if ic_adocao:
+        cruza_zero = ic_adocao["inferior"] <= 0 <= ic_adocao["superior"]
+        interpretacao(
+            "A correlação entre adoção e aprovação é "
+            f"**{forca_correlacao(ic_adocao['r'])}** "
+            f"(r = {numero(ic_adocao['r'], 2)}), com IC 95% de "
+            f"[{numero(ic_adocao['inferior'], 2)}; {numero(ic_adocao['superior'], 2)}]. "
+            + (
+                "O intervalo cruza o zero, então **não há evidência de que ser mais "
+                "usado signifique ser mais bem avaliado**. São dimensões "
+                "independentes: popularidade não é qualidade, e um agente de nicho "
+                "pode agradar mais que um de uso amplo."
+                if cruza_zero else
+                "O intervalo não cruza o zero, então a relação é consistente "
+                "nesta amostra."
+            )
+        )
+
+    st.divider()
+
+    # ---- Pergunta 3: quanto custa cada tarefa entregue? -------------------
+    st.subheader("Quanto custa cada tarefa entregue?")
+
+    col_a, col_b = st.columns([1.15, 1], gap="medium")
+    with col_a:
+        st.plotly_chart(
+            charts.barras_ranking(
+                df, "custo_por_tarefa", "Custo por tarefa", "US$/tarefa",
+                formatador=lambda v: "US$ " + numero(v, 2),
+                crescente=True,
+            ),
+            width="stretch",
+        )
+    with col_b:
+        st.plotly_chart(
+            charts.dispersao(
+                df.dropna(subset=["custo_real", "tarefas"]),
+                "custo_real", "tarefas", "Custo real (US$)", "Tarefas",
+                "Entrega × custo",
+            ),
             width="stretch",
         )
 
-        # Tabela ao lado do gráfico: cobre o caso de leitura sem cor.
-        resumo_grupo = (
-            df.groupby(dimensao, observed=True)[metrica_d]
-            .agg(n="count", Média="mean", Mediana="median", **{"Desvio padrão": "std"})
-            .round(2)
+    ic_custo = ic_correlacao(df["custo_real"], df["tarefas"])
+    validos = df.dropna(subset=["custo_por_tarefa"])
+    if not validos.empty:
+        mais_barato = validos.loc[validos["custo_por_tarefa"].idxmin()]
+        mais_caro = validos.loc[validos["custo_por_tarefa"].idxmax()]
+        texto_corr = ""
+        if ic_custo:
+            texto_corr = (
+                f"Custo e entrega têm correlação {forca_correlacao(ic_custo['r'])} "
+                f"(r = {numero(ic_custo['r'], 2)}): "
+                + (
+                    "gastar mais tende a entregar mais, mas não na mesma proporção — "
+                    "por isso o custo por tarefa varia tanto."
+                    if ic_custo["r"] > 0 else
+                    "gastar mais não se traduz em entregar mais."
+                )
+            )
+        interpretacao(
+            f"**{mais_barato['agente']}** entrega ao menor custo unitário "
+            f"({formatar(mais_barato['custo_por_tarefa'], 'custo_por_tarefa')} por "
+            f"tarefa) e **{mais_caro['agente']}** ao maior "
+            f"({formatar(mais_caro['custo_por_tarefa'], 'custo_por_tarefa')}) — "
+            f"{numero(mais_caro['custo_por_tarefa'] / mais_barato['custo_por_tarefa'], 1)}× "
+            f"de diferença para o mesmo tipo de trabalho. {texto_corr}"
         )
-        resumo_grupo["CV (%)"] = (
-            resumo_grupo["Desvio padrão"] / resumo_grupo["Média"] * 100
-        ).round(1)
-        st.dataframe(resumo_grupo, width="stretch")
 
+    # Detalhe disponível sem poluir a leitura principal.
+    with st.expander("Ver matriz de correlação entre todas as métricas"):
+        st.caption("Correlação de Pearson. Mede associação linear, não causalidade.")
 
-# ===========================================================================
-# 4. RELAÇÕES ENTRE VARIÁVEIS
-# ===========================================================================
-with aba_rel:
-    st.subheader("Medidas de associação")
-    st.caption(
-        "Correlação de Pearson entre as métricas. Correlação mede associação "
-        "linear, não causalidade."
-    )
-
-    # Matriz de correlação — escala sequencial de uma cor por sinal, nunca arco-íris.
-    metricas_corr = st.multiselect(
-        "Métricas na matriz",
-        NUMERICAS,
-        default=[m for m in ["interacoes", "usuarios_unicos", "intensidade", "tarefas",
-                             "custo_real", "aprovacao_ponderada", "votos"] if m in NUMERICAS],
-        format_func=rotulo,
-    )
-
-    if len(metricas_corr) < 2:
-        st.info("Selecione ao menos duas métricas para calcular a correlação.")
-    else:
+        metricas_corr = [
+            m for m in ["interacoes", "usuarios_unicos", "intensidade", "tarefas",
+                        "custo_real", "aprovacao_ponderada", "votos"]
+            if m in NUMERICAS
+        ]
         corr = df[metricas_corr].corr(numeric_only=True)
         rotulos_corr = [rotulo(c) for c in corr.columns]
 
@@ -526,12 +513,11 @@ with aba_rel:
                 x=rotulos_corr,
                 y=rotulos_corr,
                 zmin=-1, zmax=1,
-                # Diverging: dois polos + cinza neutro no meio (sem hue no zero).
+                # Divergente: dois polos com cinza neutro no meio.
                 colorscale=[
                     [0.0, "#0d366b"], [0.25, "#6da7ec"], [0.5, "#f0efec"],
                     [0.75, "#ef8b8a"], [1.0, "#a11f1e"],
                 ],
-                # %{z} em vez de text: respeita o separador decimal do layout.
                 texttemplate="%{z:.2f}",
                 textfont=dict(size=11),
                 hovertemplate="%{y} × %{x}<br>r = %{z:.2f}<extra></extra>",
@@ -540,156 +526,29 @@ with aba_rel:
         )
         fig_c.update_layout(title="Matriz de correlação")
         fig_c.update_yaxes(autorange="reversed", gridcolor="rgba(0,0,0,0)")
-        st.plotly_chart(charts.aplicar_tema(fig_c, altura=90 + 46 * len(corr), legenda=False),
-                        width="stretch")
-
-        # Pares mais fortes, sem repetir a diagonal nem espelhar.
-        pares = (
-            corr.where(np.triu(np.ones(corr.shape), k=1).astype(bool))
-            .stack()
-            .reset_index()
-        )
-        pares.columns = ["Métrica A", "Métrica B", "r"]
-        pares["|r|"] = pares["r"].abs()
-        pares = pares.sort_values("|r|", ascending=False)
-
-        if not pares.empty:
-            topo = pares.head(5).copy()
-            topo["Métrica A"] = topo["Métrica A"].map(rotulo)
-            topo["Métrica B"] = topo["Métrica B"].map(rotulo)
-            topo["Força"] = topo["r"].map(forca_correlacao)
-            topo["Sentido"] = np.where(topo["r"] > 0, "Direta", "Inversa")
-
-            st.markdown("**Associações mais fortes**")
-            st.dataframe(
-                topo[["Métrica A", "Métrica B", "r", "Força", "Sentido"]].round(2),
-                hide_index=True, width="stretch",
-            )
-
-            mais_forte = pares.iloc[0]
-            ic_r = ic_correlacao(df[mais_forte["Métrica A"]], df[mais_forte["Métrica B"]])
-            texto_ic = (
-                f" O IC 95% do coeficiente vai de {ic_r['inferior']:.2f} a "
-                f"{ic_r['superior']:.2f}"
-                + (
-                    " — como não inclui zero, a associação se sustenta apesar da amostra pequena."
-                    if ic_r and (ic_r["inferior"] > 0 or ic_r["superior"] < 0)
-                    else " — como inclui zero, a associação **não** se sustenta: "
-                         "com apenas 10 agentes, esse r pode ser fruto do acaso."
-                )
-                if ic_r else ""
-            )
-            interpretacao(
-                f"A associação mais forte é entre **{rotulo(mais_forte['Métrica A'])}** e "
-                f"**{rotulo(mais_forte['Métrica B'])}** (r = {mais_forte['r']:.2f}, "
-                f"{forca_correlacao(mais_forte['r'])}, "
-                f"{'direta' if mais_forte['r'] > 0 else 'inversa'}).{texto_ic}"
-            )
-
-    st.divider()
-
-    st.subheader("Dispersão entre duas métricas")
-    col_x, col_y = st.columns(2)
-    with col_x:
-        eixo_x = st.selectbox("Eixo X", NUMERICAS, format_func=rotulo,
-                              index=NUMERICAS.index("custo_real") if "custo_real" in NUMERICAS else 0)
-    with col_y:
-        eixo_y = st.selectbox("Eixo Y", NUMERICAS, format_func=rotulo,
-                              index=NUMERICAS.index("tarefas") if "tarefas" in NUMERICAS else 1)
-
-    if eixo_x == eixo_y:
-        st.info("Escolha duas métricas diferentes.")
-    else:
-        fig_s = charts.dispersao(
-            df.dropna(subset=[eixo_x, eixo_y]),
-            eixo_x, eixo_y,
-            rotulo(eixo_x), rotulo(eixo_y),
-            f"{rotulo(eixo_y)} × {rotulo(eixo_x)}",
-        )
-        st.plotly_chart(fig_s, width="stretch")
-
-        ic_par = ic_correlacao(df[eixo_x], df[eixo_y])
-        if ic_par:
-            inclui_zero = ic_par["inferior"] <= 0 <= ic_par["superior"]
-            interpretacao(
-                f"r = **{ic_par['r']:.2f}** ({forca_correlacao(ic_par['r'])}, "
-                f"{'direta' if ic_par['r'] > 0 else 'inversa'}), n = {ic_par['n']}. "
-                f"IC 95%: [{ic_par['inferior']:.2f} — {ic_par['superior']:.2f}]. "
-                + (
-                    "O intervalo cruza o zero, então essa relação **não é conclusiva** "
-                    "nesta amostra — o sinal poderia até se inverter com mais agentes."
-                    if inclui_zero else
-                    "O intervalo não cruza o zero: a direção da relação é consistente "
-                    "mesmo com apenas 10 agentes."
-                )
-            )
-        st.caption(
-            "Cor pelo modo de operação; passe o mouse para ver o agente e a categoria."
+        st.plotly_chart(
+            charts.aplicar_tema(fig_c, altura=90 + 46 * len(corr), legenda=False),
+            width="stretch",
         )
 
 
 # ===========================================================================
-# 5. INTERVALOS DE CONFIANÇA
+# 4. O QUANTO CONFIAR
+# Responde as perguntas 4 e 5, e fecha com conclusões e limitações.
 # ===========================================================================
-with aba_ic:
-    st.subheader("Estimação pontual e intervalar")
+with aba_confianca:
+    st.subheader("O quanto confiar nesses números?")
     st.write(
-        "Uma média calculada sobre 10 agentes é uma **estimativa pontual** — a "
-        "melhor aposta, não a verdade. O intervalo de confiança mostra a faixa "
-        "onde o valor real provavelmente está, e sua largura revela o quanto a "
-        "estimativa é confiável."
+        "Duas ressalvas mudam a leitura dos rankings: notas apoiadas em "
+        "**pouquíssimos votos** e agentes que **fogem do padrão** do conjunto."
     )
 
-    confianca = st.select_slider(
-        "Nível de confiança", options=[0.90, 0.95, 0.99], value=0.95,
-        format_func=lambda v: f"{v:.0%}",
-    )
-
-    st.divider()
-
-    # --- IC para a média (t-Student) ---------------------------------------
-    st.markdown("#### IC para a média do conjunto de agentes")
-    metrica_ic = st.selectbox(
-        "Métrica", NUMERICAS, format_func=rotulo,
-        index=NUMERICAS.index("custo_por_tarefa") if "custo_por_tarefa" in NUMERICAS else 0,
-        key="metrica_ic",
-    )
-
-    ic = ic_media(df[metrica_ic], confianca)
-    if not ic:
-        st.info("Amostra insuficiente para o intervalo com os filtros atuais.")
-    else:
-        c1, c2, c3, c4 = st.columns(4, gap="small")
-        c1.metric("Estimativa pontual", formatar(ic["media"], metrica_ic))
-        c2.metric("Limite inferior", formatar(ic["inferior"], metrica_ic))
-        c3.metric("Limite superior", formatar(ic["superior"], metrica_ic))
-        c4.metric("Erro padrão", formatar(ic["erro_padrao"], metrica_ic))
-
-        interpretacao(
-            f"Com **{confianca:.0%} de confiança**, a média de "
-            f"**{rotulo(metrica_ic)}** dos agentes está entre "
-            f"**{formatar(ic['inferior'], metrica_ic)}** e "
-            f"**{formatar(ic['superior'], metrica_ic)}** "
-            f"(estimativa pontual: {formatar(ic['media'], metrica_ic)}, n = {ic['n']}). "
-            "Usamos a distribuição t-Student porque o desvio padrão da população "
-            "é desconhecido e a amostra é pequena."
-        )
-
-        st.caption(
-            "Nota: os 10 agentes são a população completa em operação hoje. O "
-            "intervalo trata esse conjunto como amostra de um processo contínuo "
-            "de criação de agentes — a leitura é 'onde tende a cair um próximo "
-            "agente parecido', não incerteza sobre estes 10."
-        )
-
-    st.divider()
-
-    # --- IC para proporções: o ponto forte da base -------------------------
-    st.markdown("#### IC da taxa de aprovação de cada agente")
+    # ---- Pergunta 5: a nota de aprovação é confiável? ---------------------
+    st.markdown("#### A nota de aprovação é confiável?")
     st.write(
-        "A aprovação de cada agente é uma **proporção** (votos que resolveram "
-        "sobre o total). Agentes com poucos votos produzem intervalos larguíssimos: "
-        "é a diferença entre uma nota medida e uma nota adivinhada."
+        "A aprovação é uma **proporção** (votos que resolveram sobre o total). "
+        "Com poucos votos o intervalo de confiança fica largo: o ponto é a "
+        "estimativa, a barra é a incerteza real."
     )
 
     com_votos = df[df["votos"] > 0].copy()
@@ -698,7 +557,7 @@ with aba_ic:
     else:
         registros = []
         for _, linha in com_votos.iterrows():
-            ic_p = ic_proporcao(int(linha["resolveu"]), int(linha["votos"]), confianca)
+            ic_p = ic_proporcao(int(linha["resolveu"]), int(linha["votos"]))
             if ic_p:
                 registros.append({
                     "agente": linha["agente"],
@@ -711,120 +570,156 @@ with aba_ic:
 
         ics = pd.DataFrame(registros).sort_values("votos")
 
-        fig_ic = charts.intervalo_confianca(
-            ics["agente"].tolist(),
-            ics["proporcao"].tolist(),
-            ics["inferior"].tolist(),
-            ics["superior"].tolist(),
-            titulo=f"Aprovação com IC {confianca:.0%} (ordenado por nº de votos)",
-            rotulo_x="Aprovação (%)",
-            referencia=float(com_votos["aprovacao_bruta"].mean()),
-            texto_referencia="média do conjunto",
-        )
-        st.plotly_chart(fig_ic, width="stretch")
-
-        st.dataframe(
-            ics.assign(
-                Aprovação=lambda d: d["proporcao"].round(1),
-                **{
-                    "IC inferior": lambda d: d["inferior"].round(1),
-                    "IC superior": lambda d: d["superior"].round(1),
-                    "Largura do IC": lambda d: d["amplitude"].round(1),
-                },
-            )[["agente", "votos", "Aprovação", "IC inferior", "IC superior", "Largura do IC"]]
-            .rename(columns={"agente": "Agente", "votos": "Votos"})
-            .sort_values("Largura do IC", ascending=False),
-            hide_index=True, width="stretch",
+        st.plotly_chart(
+            charts.intervalo_confianca(
+                ics["agente"].tolist(),
+                ics["proporcao"].tolist(),
+                ics["inferior"].tolist(),
+                ics["superior"].tolist(),
+                titulo="Aprovação com intervalo de confiança de 95%",
+                rotulo_x="Aprovação (%)",
+                referencia=float(com_votos["aprovacao_bruta"].mean()),
+                texto_referencia="média do conjunto",
+            ),
+            width="stretch",
         )
 
         mais_largo = ics.loc[ics["amplitude"].idxmax()]
         mais_estreito = ics.loc[ics["amplitude"].idxmin()]
         interpretacao(
             f"**{mais_estreito['agente']}** tem {int(mais_estreito['votos'])} votos e "
-            f"IC de apenas {mais_estreito['amplitude']:.0f} pontos "
-            f"[{percentual(mais_estreito['inferior'], 0)} — {percentual(mais_estreito['superior'], 0)}] — "
-            f"a nota é confiável. **{mais_largo['agente']}** tem "
-            f"{int(mais_largo['votos'])} voto(s) e IC de {mais_largo['amplitude']:.0f} "
-            f"pontos [{percentual(mais_largo['inferior'], 0)} — {percentual(mais_largo['superior'], 0)}]: "
-            "a aprovação exibida no painel é praticamente **não informativa**. "
-            "Comparar as duas notas de frente, como se valessem o mesmo, levaria "
-            "a decisão errada — e é exatamente o que um ranking simples faria. "
-            "Use o filtro *mínimo de votos* na barra lateral para ver as conclusões "
-            "sem as notas frágeis."
+            f"um intervalo estreito, de {percentual(mais_estreito['amplitude'], 0)} de "
+            f"largura [{percentual(mais_estreito['inferior'], 0)} — "
+            f"{percentual(mais_estreito['superior'], 0)}]: a nota é confiável. "
+            f"**{mais_largo['agente']}** tem apenas {int(mais_largo['votos'])} voto(s) "
+            f"e um intervalo de {percentual(mais_largo['amplitude'], 0)} "
+            f"[{percentual(mais_largo['inferior'], 0)} — "
+            f"{percentual(mais_largo['superior'], 0)}] — praticamente "
+            "**não informativo**. Tratar as duas notas como equivalentes num "
+            "ranking levaria à decisão errada. Use o filtro *mínimo de votos* na "
+            "barra lateral para ver as conclusões sem as notas frágeis."
         )
-
         st.caption(
-            "Método de Wilson, não a aproximação normal: com n = 2 votos a "
+            "Método de Wilson em vez da aproximação normal: com 2 votos a "
             "aproximação normal devolveria limites fora de [0, 100]."
         )
 
+    st.divider()
 
-# ===========================================================================
-# 6. CONCLUSÕES
-# ===========================================================================
-with aba_conc:
-    st.subheader("Quais agentes mais ajudam os desenvolvedores?")
-    st.write(
-        "A resposta depende da definição de 'ajudar mais' — e os dados apontam "
-        "para agentes diferentes em cada definição. Os três recortes abaixo "
-        "respondem a pergunta central por três critérios."
+    # ---- IC para a média: quanto custa um "próximo agente"? ---------------
+    st.markdown("#### E quanto custa um agente típico?")
+
+    ic_ct = ic_media(df["custo_por_tarefa"])
+    if not ic_ct:
+        st.info("Amostra insuficiente para o intervalo com os filtros atuais.")
+    else:
+        m1, m2, m3 = st.columns(3, gap="small")
+        m1.metric("Estimativa pontual", formatar(ic_ct["media"], "custo_por_tarefa"),
+                  help="Média do custo por tarefa entre os agentes")
+        m2.metric("Limite inferior", formatar(ic_ct["inferior"], "custo_por_tarefa"))
+        m3.metric("Limite superior", formatar(ic_ct["superior"], "custo_por_tarefa"))
+
+        interpretacao(
+            "A média do custo por tarefa é uma **estimativa pontual** — a melhor "
+            "aposta, não a verdade. Com 95% de confiança, o custo médio por tarefa "
+            f"está entre **{formatar(ic_ct['inferior'], 'custo_por_tarefa')}** e "
+            f"**{formatar(ic_ct['superior'], 'custo_por_tarefa')}** "
+            f"(n = {ic_ct['n']} agentes). Usamos a distribuição t-Student porque o "
+            "desvio padrão da população é desconhecido e a amostra é pequena. "
+            "A leitura prática: é essa a faixa de custo esperada para um próximo "
+            "agente parecido com os atuais."
+        )
+
+    st.divider()
+
+    # ---- Pergunta 4: quem foge do padrão? --------------------------------
+    st.markdown("#### Quais agentes fogem do padrão?")
+    st.caption(
+        "Boxplot da métrica escolhida: a caixa concentra os 50% centrais e os "
+        "pontos fora dos limites de 1,5×DIQ são outliers."
     )
 
-    col1, col2, col3 = st.columns(3)
+    metrica_c = st.selectbox(
+        "Métrica",
+        [m for m in ["tarefas", "custo_real", "custo_por_tarefa", "interacoes",
+                     "tokens", "execucoes", "aprovacao_ponderada"] if m in NUMERICAS],
+        format_func=rotulo,
+        key="metrica_conf",
+    )
 
-    with col1:
-        st.markdown("**Por volume entregue**")
-        st.plotly_chart(
-            charts.barras_ranking(df, "tarefas", "Tarefas", "tarefas"),
-            width="stretch",
+    serie = df[metrica_c].dropna()
+    if len(serie) < 3:
+        st.info("Poucos dados para essa análise com os filtros atuais.")
+    else:
+        fig_b = go.Figure(
+            go.Box(
+                x=serie,
+                name="",
+                boxpoints="all",
+                jitter=0.4,
+                pointpos=-1.7,
+                marker=dict(color=charts.AZUL, size=9,
+                            line=dict(width=2, color=charts.SUPERFICIE)),
+                line=dict(color=charts.AZUL, width=2),
+                fillcolor="rgba(42,120,214,0.12)",
+                customdata=df.dropna(subset=[metrica_c])["agente"],
+                hovertemplate="<b>%{customdata}</b><br>%{x}<extra></extra>",
+            )
         )
-    with col2:
-        st.markdown("**Por eficiência de custo**")
-        st.plotly_chart(
-            charts.barras_ranking(
-                df, "tarefas_por_dolar", "Tarefas por dólar", "tarefas/US$",
-                formatador=lambda v: numero(v, 0),
-            ),
-            width="stretch",
+        fig_b.update_layout(
+            title=f"{rotulo(metrica_c)} — distribuição entre os agentes",
+            xaxis_title=f"{rotulo(metrica_c)} ({unidade(metrica_c)})",
         )
-    with col3:
-        st.markdown("**Por aprovação (com votos suficientes)**")
-        confiaveis = df[df["votos"] >= 10]
-        if confiaveis.empty:
-            st.info("Nenhum agente com 10+ votos nos filtros atuais.")
+        fig_b.update_yaxes(showticklabels=False, showgrid=False)
+        st.plotly_chart(
+            charts.aplicar_tema(fig_b, altura=300, legenda=False), width="stretch"
+        )
+
+        medidas_c = medidas_dispersao(df[metrica_c])
+        outliers = detectar_outliers(df, metrica_c)
+
+        if outliers.empty:
+            interpretacao(
+                f"Nenhum outlier em **{rotulo(metrica_c)}**: todos os agentes ficam "
+                "dentro dos limites do boxplot. Os 50% centrais estão entre "
+                f"{formatar(medidas_c['Q1'], metrica_c)} e "
+                f"{formatar(medidas_c['Q3'], metrica_c)}."
+            )
         else:
-            st.plotly_chart(
-                charts.barras_ranking(
-                    confiaveis, "aprovacao_bruta", "Aprovação bruta", "%",
-                    formatador=lambda v: percentual(v, 0),
-                ),
-                width="stretch",
+            nomes = ", ".join(
+                f"**{l['agente']}** ({formatar(l[metrica_c], metrica_c)}, "
+                f"{numero(l['x mediana'], 1)}× a mediana)"
+                for _, l in outliers.iterrows()
+            )
+            interpretacao(
+                f"Fora do padrão em **{rotulo(metrica_c)}**: {nomes}. "
+                "Outlier não é erro a descartar — é o achado que pede explicação. "
+                "Antes de qualquer decisão, vale entender **por que** esse agente se "
+                "comporta de forma tão diferente do resto."
             )
 
     st.divider()
 
-    st.subheader("Principais insights")
-    # TODO: escrever 3 a 5 conclusões a partir do que os gráficos acima mostram,
-    # amarrando cada uma a uma das perguntas da aba "Visão geral".
+    # ---- Fechamento ------------------------------------------------------
+    st.subheader("Conclusões")
+    # TODO: escrever 3 a 5 conclusões, cada uma amarrada a uma das perguntas da
+    # aba "Visão geral", e o que fazer a partir delas (replicar, investigar,
+    # aposentar).
     st.write("...")
 
-    st.subheader("Recomendações")
-    # TODO: o que fazer com cada grupo de agentes (replicar, investigar, aposentar).
-    st.write("...")
-
-    st.subheader("Limitações e próximos passos")
+    st.subheader("Limitações")
     st.markdown(
         """
         - **Amostra de 10 agentes.** Suficiente para descrever o conjunto atual,
-          pequena para generalizar: os intervalos de confiança são largos e
-          qualquer correlação precisa ser lida com cautela.
-        - **Recorte único no tempo.** A base é uma foto, não uma série. Não é
-          possível dizer se a adoção de um agente está crescendo ou caindo —
+          pequena para generalizar: os intervalos de confiança são largos e as
+          correlações precisam ser lidas com cautela.
+        - **Recorte único no tempo.** A base é uma foto, não uma série. Não dá
+          para saber se a adoção de um agente está crescendo ou caindo — que é
           justamente a pergunta "virou hábito ou foi só novidade?".
-        - **Feedback desbalanceado.** Metade dos agentes tem menos de 12 votos,
-          e dois têm 2 ou menos. A aprovação desses casos é estimativa fraca.
+        - **Feedback desbalanceado.** Metade dos agentes tem menos de 12 votos e
+          dois têm 2 ou menos, então a aprovação deles é estimativa fraca.
         - **Valores arredondados na origem** para tokens e custo.
-        - **Próximo passo:** acompanhar as mesmas métricas ao longo de semanas
+        - **Próximo passo:** acompanhar as mesmas métricas por algumas semanas
           para separar novidade de hábito, e coletar mais feedback nos agentes
           com poucos votos antes de decidir sobre eles.
         """
