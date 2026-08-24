@@ -126,20 +126,20 @@ with aba_visao:
     st.write(DATASET["descricao"])
     st.caption(f"Fonte: {DATASET['fonte']}")
 
-    col_a, col_b = st.columns(2)
-    with col_a:
-        st.markdown("**Por que essa base**")
-        st.write(DATASET["contexto_profissional"])
-    with col_b:
-        st.markdown("**Perguntas que a análise responde**")
-        for pergunta in PERGUNTAS_ANALISE:
-            st.markdown(f"- {pergunta}")
+    # Empilhado, não em colunas: os dois blocos têm alturas muito diferentes e
+    # lado a lado deixariam um vazio grande sob o texto mais curto.
+    st.markdown("**Por que essa base**")
+    st.write(DATASET["contexto_profissional"])
+
+    st.markdown("**Perguntas que a análise responde**")
+    for pergunta in PERGUNTAS_ANALISE:
+        st.markdown(f"- {pergunta}")
 
     st.divider()
 
     # KPIs no topo: o que o leitor precisa saber em 5 segundos.
     st.subheader("Visão geral do conjunto")
-    k1, k2, k3, k4, k5 = st.columns(5)
+    k1, k2, k3, k4, k5 = st.columns(5, gap="small")
     k1.metric("Agentes", len(df))
     k2.metric("Tarefas entregues", formatar(df["tarefas"].sum(), "tarefas"))
     k3.metric("Custo real total", formatar(df["custo_real"].sum(), "custo_real"))
@@ -202,12 +202,12 @@ with aba_desc:
     if not centrais:
         st.info("Sem dados suficientes para esta métrica com os filtros atuais.")
     else:
-        c1, c2, c3 = st.columns(3)
+        c1, c2, c3 = st.columns(3, gap="small")
         c1.metric("Média", formatar(centrais["Média"], metrica))
         c2.metric("Mediana", formatar(centrais["Mediana"], metrica))
         c3.metric("Moda", formatar(centrais["Moda"], metrica))
 
-        d1, d2, d3, d4 = st.columns(4)
+        d1, d2, d3, d4 = st.columns(4, gap="small")
         d1.metric("Desvio padrão", formatar(dispersao_["Desvio padrão"], metrica))
         d2.metric("CV (%)", percentual(dispersao_["CV (%)"]),
                   help="Desvio padrão como % da média — permite comparar dispersão entre métricas de escalas diferentes")
@@ -659,7 +659,7 @@ with aba_ic:
     if not ic:
         st.info("Amostra insuficiente para o intervalo com os filtros atuais.")
     else:
-        c1, c2, c3, c4 = st.columns(4)
+        c1, c2, c3, c4 = st.columns(4, gap="small")
         c1.metric("Estimativa pontual", formatar(ic["media"], metrica_ic))
         c2.metric("Limite inferior", formatar(ic["inferior"], metrica_ic))
         c3.metric("Limite superior", formatar(ic["superior"], metrica_ic))

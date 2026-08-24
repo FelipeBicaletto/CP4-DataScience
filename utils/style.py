@@ -1,5 +1,7 @@
 """Estilo visual compartilhado (CSS) e componentes de layout reutilizáveis."""
 
+import re
+
 import streamlit as st
 
 _CSS = """
@@ -39,8 +41,31 @@ _CSS = """
         line-height: 1.55;
     }
 
+    /* Métricas em cartão: sem o fundo, os números ficam soltos e desalinhados
+       dentro de colunas largas. O cartão delimita cada valor e iguala a altura. */
+    [data-testid="stMetric"] {
+        background: rgba(128, 128, 128, 0.08);
+        border: 1px solid rgba(128, 128, 128, 0.18);
+        border-radius: 10px;
+        padding: 0.7rem 0.9rem 0.75rem 0.9rem;
+        height: 100%;
+    }
+    [data-testid="stMetricLabel"] p {
+        font-size: 0.78rem;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        opacity: 0.72;
+    }
+    [data-testid="stMetricValue"] {
+        font-size: 1.55rem;
+        line-height: 1.2;
+    }
+    /* Linhas de métricas respiram entre si */
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) {
+        margin-bottom: 0.6rem;
+    }
+
     /* Ajustes finos */
-    [data-testid="stMetricValue"] { font-size: 1.7rem; }
     footer, #MainMenu { visibility: hidden; }
 </style>
 """
@@ -85,7 +110,10 @@ def interpretacao(texto: str) -> None:
     Todo gráfico da análise vem com o "o que isso significa" ao lado — um
     número sem interpretação não comunica nada.
     """
+    # Dentro de HTML o Streamlit não processa markdown, então **negrito** sairia
+    # literal na tela. Convertemos antes de injetar.
+    corpo = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", texto)
     st.markdown(
-        f'<div class="interpretacao"><b>Leitura:</b> {texto}</div>',
+        f'<div class="interpretacao"><b>Leitura:</b> {corpo}</div>',
         unsafe_allow_html=True,
     )
