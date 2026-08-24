@@ -2,8 +2,8 @@
 
 import streamlit as st
 
-from utils.config import SKILLS_TECNICAS, SOFT_SKILLS
-from utils.style import cabecalho, chips
+from utils.config import IDIOMAS, SKILLS_TECNICAS, SOFT_SKILLS
+from utils.style import cabecalho, chips, destaque
 
 cabecalho("Skills", "Competências técnicas, ferramentas e soft skills")
 
@@ -24,5 +24,8 @@ chips(SOFT_SKILLS)
 
 st.divider()
 
-st.subheader("Em aprendizado")
-st.write("...")  # TODO: tecnologias/temas em estudo no momento
+st.subheader("Idiomas")
+colunas = st.columns(max(len(IDIOMAS), 1), gap="medium")
+for coluna, idioma in zip(colunas, IDIOMAS):
+    with coluna:
+        destaque(idioma["idioma"], idioma["nivel"])

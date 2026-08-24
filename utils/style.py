@@ -49,6 +49,10 @@ _CSS = """
         border-radius: 10px;
         padding: 0.7rem 0.9rem 0.75rem 0.9rem;
         height: 100%;
+        /* Espaço entre linhas de métricas. Aplicado no próprio cartão: o
+           seletor :has() no bloco pai obrigava o navegador a reavaliar o
+           ancestral a cada re-render, e era candidato ao tremor relatado. */
+        margin-bottom: 0.5rem;
     }
     [data-testid="stMetricLabel"] p {
         font-size: 0.78rem;
@@ -60,9 +64,36 @@ _CSS = """
         font-size: 1.55rem;
         line-height: 1.2;
     }
-    /* Linhas de métricas respiram entre si */
-    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) {
-        margin-bottom: 0.6rem;
+    /* Cartões de destaque: título em evidência e descrição em corpo menor,
+       que quebra em várias linhas (o st.metric truncava tudo em uma linha). */
+    .destaque {
+        border: 1px solid rgba(128, 128, 128, 0.22);
+        border-radius: 10px;
+        background: rgba(128, 128, 128, 0.06);
+        padding: 0.9rem 1rem 1rem 1rem;
+        height: 100%;
+    }
+    .destaque .titulo {
+        font-size: 1.12rem;
+        font-weight: 600;
+        line-height: 1.3;
+        margin-bottom: 0.4rem;
+    }
+    .destaque .descricao {
+        font-size: 0.86rem;
+        line-height: 1.55;
+        opacity: 0.82;
+    }
+
+    /* Foto do perfil com cantos arredondados */
+    [data-testid="stImage"] img { border-radius: 12px; }
+
+    /* Multiselect da barra lateral: cresce em vez de rolar por dentro, para
+       não cortar a última opção selecionada. */
+    section[data-testid="stSidebar"] [data-testid="stMultiSelect"] div[data-baseweb="select"] > div {
+        max-height: none;
+        overflow: visible;
+        flex-wrap: wrap;
     }
 
     /* Ajustes finos */
@@ -115,5 +146,35 @@ def interpretacao(texto: str) -> None:
     corpo = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", texto)
     st.markdown(
         f'<div class="interpretacao"><b>Leitura:</b> {corpo}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def resumo(texto: str, limite: int = 420) -> None:
+    """Parágrafo de apresentação, truncado por tamanho.
+
+    O corte é feito aqui, em Python, e o texto é renderizado como markdown
+    nativo — sem `<div>` e sem CSS de recorte. A versão anterior usava
+    `-webkit-line-clamp`, que criava um contexto de recorte na área do texto e
+    era o principal candidato ao tremor de texto relatado.
+    """
+    if len(texto) > limite:
+        # Corta na última palavra inteira antes do limite.
+        texto = texto[:limite].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
+    st.write(texto)
+
+
+def destaque(titulo: str, descricao: str) -> None:
+    """Cartão de destaque do perfil: título em evidência, descrição em corpo menor.
+
+    Substitui o `st.metric`, que trunca o texto do valor em uma única linha.
+    """
+    titulo_html = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", titulo)
+    desc_html = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", descricao)
+    st.markdown(
+        f'<div class="destaque">'
+        f'<div class="titulo">{titulo_html}</div>'
+        f'<div class="descricao">{desc_html}</div>'
+        f'</div>',
         unsafe_allow_html=True,
     )

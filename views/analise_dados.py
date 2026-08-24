@@ -32,6 +32,7 @@ from utils.data import (
     rotulo,
     unidade,
 )
+from utils.layout import slot_filtros
 from utils.stats import (
     detectar_outliers,
     forca_correlacao,
@@ -60,8 +61,11 @@ if df_completo.empty:
 # ---------------------------------------------------------------------------
 def aplicar_filtros(df: pd.DataFrame) -> pd.DataFrame:
     """Filtros na barra lateral. Nenhum filtro pré-selecionado exclui agentes:
-    a visão inicial é sempre a base completa."""
-    with st.sidebar:
+    a visão inicial é sempre a base completa.
+
+    Desenhados no espaço que o `app.py` reservou entre a navegação e os links.
+    """
+    with slot_filtros():
         st.subheader("Filtros da análise")
 
         selecionados = {}
@@ -89,6 +93,9 @@ def aplicar_filtros(df: pd.DataFrame) -> pd.DataFrame:
 
         if st.button("Limpar filtros", width="stretch"):
             st.rerun()
+
+        # Fecha o bloco de filtros, separando-o dos links do rodapé.
+        st.divider()
 
     return filtrado
 

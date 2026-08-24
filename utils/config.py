@@ -8,7 +8,7 @@ agentes de IA.
 
 # --- Configuração da página -------------------------------------------------
 PAGE_CONFIG = {
-    "page_title": "...",          # TODO: ex. "Nome | Dashboard Profissional"
+    "page_title": "Portifólio",          # TODO: ex. "Nome | Dashboard Profissional"
     "page_icon": "📊",
     "layout": "wide",
     "initial_sidebar_state": "expanded",
@@ -16,12 +16,12 @@ PAGE_CONFIG = {
 
 # --- Identidade / contatos --------------------------------------------------
 PERFIL = {
-    "nome": "...",                # TODO: nome completo
-    "cargo": "...",               # TODO: ex. "Estudante de Engenharia de Software"
-    "foto": None,                 # TODO: caminho da imagem, ex. "assets/foto.jpg"
-    "resumo": "...",              # TODO: parágrafo de apresentação profissional
-    "localizacao": "...",         # TODO: cidade / estado
-    "email": "...",               # TODO: e-mail de contato
+    "nome": "Felipe Mendes Bicaletto",                # TODO: nome completo
+    "cargo": "Estagiário da área tecnologia",               # TODO: ex. "Estudante de Engenharia de Software"
+    "foto": "assets/image.png",                 # TODO: caminho da imagem, ex. "assets/foto.jpg"
+    "resumo": "Trabalhando na empresa de telemedicina Conexa Saúde, como estagiário na área de tecnologia, com foco em desenvolvimento de agentes para ajudar com desenvolvimentos internos",              # TODO: parágrafo de apresentação profissional
+    "localizacao": "São Paulo, SP",         # TODO: cidade / estado
+    "email": "febicaletto@gmail.com",               # TODO: e-mail de contato
     "links": {
         "LinkedIn": "...",        # TODO
         "GitHub": "...",          # TODO
@@ -29,39 +29,42 @@ PERFIL = {
     "rodape": "...",              # TODO: ex. "CP1 - Data Science 2025"
 }
 
-# --- Destaques exibidos como métricas na aba "Quem sou eu" ------------------
-# Formato: (rótulo, valor, legenda opcional)
-DESTAQUES: list[tuple[str, str, str]] = [
-    ("...", "...", "..."),
-    ("...", "...", "..."),
-    ("...", "...", "..."),
+# --- Destaques exibidos em cartões na aba "Quem sou eu" ---------------------
+# Formato: (título, descrição). O título aparece em destaque e a descrição em
+# corpo menor, sem limite de linhas — pode escrever um parágrafo.
+DESTAQUES: list[tuple[str, str]] = [
+    ("Tempo no mercado de trabalho",
+     "Estou a 2 anos dentro do mercado, e a 6 meses na área de tecnologia"),
+    ("Inglês avançado", "Já fui o representante para reuniões com empresas internacionais"),
+    ("Aprendizado rápido", "Já passei por algumas áreas da empresa e sempre me adaptei rápido"),
 ]
+
+# --- Objetivo profissional (aba "Quem sou eu") ------------------------------
+OBJETIVO_PROFISSIONAL = "Me profissionalizar como desenvolvedor de agentes de IA, e atuar em projetos inovadores na área de tecnologia em grandes empresas do ramo."   # TODO: objetivo de carreira / tipo de vaga buscada
 
 # --- Qualificações ----------------------------------------------------------
 FORMACAO: list[dict] = [
-    {"curso": "...", "instituicao": "...", "periodo": "...", "descricao": "..."},
+    {"instituicao": "FIAP", "curso": "Engenharia de software", "periodo": "4° período", "descricao": "Cursando engenharia de software na FIAP, com previsão de conclusão em 2028."},
 ]
 
 EXPERIENCIAS: list[dict] = [
-    {"cargo": "...", "empresa": "...", "periodo": "...", "atividades": ["...", "..."]},
+    {"cargo": "Estagiário da área tecnologia", "empresa": "Conexa Saúde", "periodo": "2023 - Presente", "atividades": ["Desenvolvimento de agentes de IA para auxiliar no desenvolvimento interno", "Colaboração com a equipe de engenharia para implementação de soluções tecnológicas"]},
 ]
 
-CERTIFICACOES: list[dict] = [
-    {"nome": "...", "emissor": "...", "ano": "...", "link": ""},
-]
-
+# Idiomas são exibidos na aba "Skills".
 IDIOMAS: list[dict] = [
-    {"idioma": "...", "nivel": "..."},
+    {"idioma": "Inglês", "nivel": "Avançado"},
+    {"idioma": "Português", "nivel": "Nativo"},
 ]
 
 # --- Skills -----------------------------------------------------------------
 SKILLS_TECNICAS: dict[str, list[dict]] = {
-    "Linguagens": [{"nome": "...", "nivel": 0}],
-    "Dados & Análise": [{"nome": "...", "nivel": 0}],
-    "Ferramentas & Cloud": [{"nome": "...", "nivel": 0}],
+    "Linguagens": [{"nome": "Python", "nivel": 70},
+                   {"nome": "JavaScript", "nivel": 60}],
+    "Agentes de IA": [{"nome": "Desenvolvimento de Agentes", "nivel": 40}],
 }
 
-SOFT_SKILLS: list[str] = ["...", "...", "..."]
+SOFT_SKILLS: list[str] = ["Trabalho em equipe", "Comunicação eficaz", "Resolução de problemas", "Aprendizado rápido", "Adaptabilidade"]
 
 
 # ===========================================================================
