@@ -23,8 +23,8 @@ PERFIL = {
     "localizacao": "São Paulo, SP",         # TODO: cidade / estado
     "email": "febicaletto@gmail.com",               # TODO: e-mail de contato
     "links": {
-        "LinkedIn": "...",        # TODO
-        "GitHub": "...",          # TODO
+        "LinkedIn": "https://www.linkedin.com/in/felipebicaletto/",        # TODO
+        "GitHub": "https://github.com/FelipeBicaletto",          # TODO
     },
     "rodape": "...",              # TODO: ex. "CP1 - Data Science 2025"
 }
